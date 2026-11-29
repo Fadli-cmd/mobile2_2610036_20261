@@ -47,6 +47,7 @@ export default function TabsLayout() {
         name="home"
         options={{
           title: "Beranda",
+          headerShown: false,
           tabBarLabel: "Home",
           tabBarIcon: ({ focused }) => (
             <TabIcon name={focused ? "home" : "home-outline"} focused={focused} />

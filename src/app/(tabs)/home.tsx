@@ -1,14 +1,51 @@
 import {
   checkServerConnection,
+  fetchProfileApi,
   getAuthSession,
+  updateStoredUser,
   UserData,
 } from "@/services/authService";
 import { homeStyles } from "@/styles/homeStyles";
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
-import { useEffect, useState } from "react";
-import { Alert, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
+import { ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+
+const dashboardLinks = [
+  {
+    title: "Produk",
+    detail: "Jelajahi dan kelola katalog",
+    icon: "cube-outline" as const,
+    color: "#5975DC",
+    background: "#EEF0FF",
+    route: "/produk",
+  },
+  {
+    title: "Transaksi",
+    detail: "Buka aktivitas penjualan",
+    icon: "cart-outline" as const,
+    color: "#E59A3A",
+    background: "#FFF2DF",
+    route: "/transaksi",
+  },
+  {
+    title: "Laporan",
+    detail: "Lihat ringkasan laporan",
+    icon: "stats-chart-outline" as const,
+    color: "#9B63C8",
+    background: "#F5EAFE",
+    route: "/report",
+  },
+  {
+    title: "Profil",
+    detail: "Perbarui informasi akun",
+    icon: "person-outline" as const,
+    color: "#389B75",
+    background: "#E5F6EC",
+    route: "/profil",
+  },
+];
 
 export default function HomeScreen() {
   const [user, setUser] = useState<UserData | null>(null);
@@ -17,10 +54,6 @@ export default function HomeScreen() {
   >("checking");
 
   useEffect(() => {
-    getAuthSession().then((session) => {
-      if (session) setUser(session.user);
-    });
-
     let active = true;
     checkServerConnection()
       .then((connected) => {
@@ -37,137 +70,161 @@ export default function HomeScreen() {
     };
   }, []);
 
-  const handleMenuPress = (menuName: string, targetRoute?: string) => {
-    if (targetRoute) {
-      router.push(targetRoute as never);
-    } else {
-      Alert.alert(
-        menuName,
-        `Fitur ${menuName} belum tersedia.`,
-      );
-    }
-  };
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+
+      const syncProfile = async () => {
+        const session = await getAuthSession();
+        if (!active) return;
+        setUser(session?.user ?? null);
+        if (!session) return;
+
+        try {
+          const fresh = await fetchProfileApi(session.token);
+          if (active && fresh.user) {
+            setUser(fresh.user);
+            await updateStoredUser(fresh.user);
+          }
+        } catch {
+          // Keep the cached profile visible when the server is temporarily offline.
+        }
+      };
+
+      void syncProfile();
+      return () => {
+        active = false;
+      };
+    }, []),
+  );
 
   return (
-    <SafeAreaView style={homeStyles.safeArea} edges={[]}>
+    <SafeAreaView style={homeStyles.safeArea} edges={["top"]}>
       <ScrollView
         style={homeStyles.scrollContainer}
         contentContainerStyle={homeStyles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Kartu Sambutan Sederhana */}
         <View style={homeStyles.welcomeCard}>
-          <View style={homeStyles.statusBadge}>
-            <Ionicons
-              name={
-                serverStatus === "connected"
-                  ? "checkmark-circle"
+          <View style={homeStyles.heroGlow} />
+          <View style={homeStyles.heroTopRow}>
+            <View style={homeStyles.brandMark}>
+              <Ionicons name="grid" size={20} color="#17211D" />
+            </View>
+            <View style={homeStyles.statusBadge}>
+              <View
+                style={[
+                  homeStyles.statusDot,
+                  serverStatus === "disconnected" &&
+                    homeStyles.statusDotDisconnected,
+                  serverStatus === "checking" && homeStyles.statusDotChecking,
+                ]}
+              />
+              <Text style={homeStyles.statusBadgeText}>
+                {serverStatus === "connected"
+                  ? "Server aktif"
                   : serverStatus === "disconnected"
-                    ? "close-circle"
-                    : "time"
-              }
-              size={15}
-              color={
-                serverStatus === "connected"
-                  ? "#059669"
-                  : serverStatus === "disconnected"
-                    ? "#DC2626"
-                    : "#64748B"
-              }
-            />
-            <Text
-              style={[
-                homeStyles.statusBadgeText,
-                serverStatus === "disconnected" &&
-                  homeStyles.statusBadgeTextDisconnected,
-                serverStatus === "checking" &&
-                  homeStyles.statusBadgeTextChecking,
-              ]}
-            >
-              {serverStatus === "connected"
-                ? "Terhubung dengan Laravel"
-                : serverStatus === "disconnected"
-                  ? "Server tidak terhubung"
-                  : "Memeriksa koneksi..."}
+                    ? "Server offline"
+                    : "Memeriksa server"}
+              </Text>
+            </View>
+          </View>
+          <View>
+            <Text style={homeStyles.greetingEyebrow}>DASHBOARD</Text>
+            <Text style={homeStyles.greetingTitle}>
+              Halo, {user?.name?.split(" ")[0] || "Selamat datang"}
+            </Text>
+            <Text style={homeStyles.greetingEmail}>
+              {user?.email || "Ringkasan aktivitas aplikasi Anda"}
             </Text>
           </View>
-
-          <Text style={homeStyles.greetingTitle}>Halo, {user?.name || "Selamat Datang"}!</Text>
-          <Text style={homeStyles.greetingEmail}>
-            {user?.email || "mahasiswa@kampus.ac.id"}
-          </Text>
         </View>
 
-        {/* Menu Cepat Bergaya Marketplace */}
-        <View style={homeStyles.menuCard}>
-          <View style={homeStyles.menuHeader}>
-            <Text style={homeStyles.menuSectionTitle}>Layanan &amp; Menu Utama</Text>
-            <Text style={homeStyles.menuSectionSubtitle}>
-              Pintasan cepat pengelolaan operasional minimarket
-            </Text>
+        <View>
+          <View style={homeStyles.sectionHeading}>
+            <View>
+              <Text style={homeStyles.sectionTitle}>Ringkasan</Text>
+              <Text style={homeStyles.sectionSubtitle}>
+                Akses cepat ke fitur utama
+              </Text>
+            </View>
           </View>
-
-          <View style={homeStyles.menuGrid}>
-            {/* 1. Produk */}
-            <TouchableOpacity
-              style={homeStyles.menuItem}
-              activeOpacity={0.75}
-              onPress={() => handleMenuPress("Produk", "/produk")}
-            >
-              <View style={[homeStyles.menuIconWrapper, homeStyles.iconBgBlue]}>
-                <Ionicons name="cube" size={26} color="#2563EB" />
-              </View>
-              <Text style={homeStyles.menuLabel}>Produk</Text>
-            </TouchableOpacity>
-
-            {/* 2. Pelanggan */}
-            <TouchableOpacity
-              style={homeStyles.menuItem}
-              activeOpacity={0.75}
-              onPress={() => handleMenuPress("Pelanggan")}
-            >
-              <View style={[homeStyles.menuIconWrapper, homeStyles.iconBgGreen]}>
-                <Ionicons name="people" size={26} color="#059669" />
-              </View>
-              <Text style={homeStyles.menuLabel}>Pelanggan</Text>
-            </TouchableOpacity>
-
-            {/* 3. Supplier */}
-            <TouchableOpacity
-              style={homeStyles.menuItem}
-              activeOpacity={0.75}
-              onPress={() => handleMenuPress("Supplier")}
-            >
-              <View style={[homeStyles.menuIconWrapper, homeStyles.iconBgAmber]}>
-                <Ionicons name="business" size={26} color="#D97706" />
-              </View>
-              <Text style={homeStyles.menuLabel}>Supplier</Text>
-            </TouchableOpacity>
-
-            {/* 4. Barang Masuk */}
-            <TouchableOpacity
-              style={homeStyles.menuItem}
-              activeOpacity={0.75}
-              onPress={() => handleMenuPress("Barang Masuk")}
-            >
-              <View style={[homeStyles.menuIconWrapper, homeStyles.iconBgTeal]}>
-                <Ionicons name="download" size={26} color="#0D9488" />
-              </View>
-              <Text style={homeStyles.menuLabel}>Barang Masuk</Text>
-            </TouchableOpacity>
-
-            {/* 5. Barang Keluar */}
-            <TouchableOpacity
-              style={homeStyles.menuItem}
-              activeOpacity={0.75}
-              onPress={() => handleMenuPress("Barang Keluar")}
-            >
-              <View style={[homeStyles.menuIconWrapper, homeStyles.iconBgRose]}>
-                <Ionicons name="share" size={26} color="#E11D48" />
-              </View>
-              <Text style={homeStyles.menuLabel}>Barang Keluar</Text>
-            </TouchableOpacity>
+          <View style={homeStyles.metricGrid}>
+            {dashboardLinks.map((item) => (
+              <TouchableOpacity
+                key={item.title}
+                style={homeStyles.metricCard}
+                activeOpacity={0.78}
+                onPress={() => router.push(item.route as never)}
+              >
+                <View style={homeStyles.metricTopRow}>
+                  <View
+                    style={[
+                      homeStyles.metricIcon,
+                      { backgroundColor: item.background },
+                    ]}
+                  >
+                    <Ionicons name={item.icon} size={21} color={item.color} />
+                  </View>
+                  <Ionicons
+                    name="arrow-up-outline"
+                    size={17}
+                    style={homeStyles.metricArrow}
+                  />
+                </View>
+                <View>
+                  <Text style={homeStyles.metricLabel}>{item.detail}</Text>
+                  <Text style={homeStyles.metricValue}>{item.title}</Text>
+                </View>
+              </TouchableOpacity>
+            ))}
           </View>
+        </View>
+
+        <View style={homeStyles.quickCard}>
+          <View style={homeStyles.quickHeader}>
+            <View>
+              <Text style={homeStyles.sectionTitle}>Akses cepat</Text>
+              <Text style={homeStyles.sectionSubtitle}>
+                Lanjutkan ke bagian yang Anda perlukan
+              </Text>
+            </View>
+            <View style={homeStyles.quickHeaderIcon}>
+              <Ionicons name="flash-outline" size={18} color="#63733A" />
+            </View>
+          </View>
+          {dashboardLinks.map((item, index) => (
+            <TouchableOpacity
+              key={item.title}
+              style={[
+                homeStyles.quickAction,
+                index === dashboardLinks.length - 1 &&
+                  homeStyles.quickActionLast,
+              ]}
+              activeOpacity={0.75}
+              onPress={() => router.push(item.route as never)}
+            >
+              <View
+                style={[
+                  homeStyles.quickActionIcon,
+                  { backgroundColor: item.background },
+                ]}
+              >
+                <Ionicons name={item.icon} size={20} color={item.color} />
+              </View>
+              <View style={homeStyles.quickActionCopy}>
+                <Text style={homeStyles.quickActionTitle}>{item.title}</Text>
+                <Text style={homeStyles.quickActionSubtitle}>
+                  {item.detail}
+                </Text>
+              </View>
+              <Ionicons
+                name="chevron-forward"
+                size={17}
+                style={homeStyles.quickActionArrow}
+              />
+            </TouchableOpacity>
+          ))}
         </View>
       </ScrollView>
     </SafeAreaView>

@@ -1,5 +1,8 @@
 import { API_ENDPOINTS } from "@/config/api";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { fetch as expoFetch } from "expo/fetch";
+import { File } from "expo-file-system";
+import { Platform } from "react-native";
 
 const AUTH_TOKEN_KEY = "@mobilefadli_token";
 const AUTH_USER_KEY = "@mobilefadli_user";
@@ -10,6 +13,8 @@ export interface UserData {
   email: string;
   no_hp: string | null;
   foto: string | null;
+  nim?: string | null;
+  prodi?: string | null;
 }
 
 export interface AuthResponse {
@@ -33,8 +38,40 @@ export interface RegisterPayload {
   name: string;
   email: string;
   no_hp: string;
+  nim?: string;
+  prodi?: string;
   password: string;
   password_confirmation: string;
+}
+
+export interface UpdateProfilePayload {
+  name: string;
+  email: string;
+  no_hp: string;
+}
+
+export interface UpdatePasswordPayload {
+  current_password: string;
+  password: string;
+  password_confirmation: string;
+}
+
+export interface ProfileResponse {
+  success: boolean;
+  message?: string;
+  user: UserData;
+  foto_url?: string;
+}
+
+export interface BasicMessageResponse {
+  success: boolean;
+  message: string;
+}
+
+export interface PhotoUploadAsset {
+  uri: string;
+  fileName?: string | null;
+  mimeType?: string | null;
 }
 
 // Helper agar parsing error dari Laravel seragam dan rapi
@@ -166,4 +203,84 @@ export async function getAuthSession(): Promise<AuthSession | null> {
 
 export async function clearAuthSession(): Promise<void> {
   await AsyncStorage.multiRemove([AUTH_TOKEN_KEY, AUTH_USER_KEY]);
+}
+
+export async function fetchProfileApi(token: string): Promise<ProfileResponse> {
+  const response = await fetch(API_ENDPOINTS.PROFILE, {
+    headers: {
+      Accept: "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+  });
+  return handleApiResponse<ProfileResponse>(response);
+}
+
+export async function updateProfileApi(
+  token: string,
+  payload: UpdateProfilePayload,
+): Promise<ProfileResponse> {
+  const response = await fetch(API_ENDPOINTS.UPDATE_PROFILE, {
+    method: "PUT",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  });
+  return handleApiResponse<ProfileResponse>(response);
+}
+
+export async function updatePasswordApi(
+  token: string,
+  payload: UpdatePasswordPayload,
+): Promise<BasicMessageResponse> {
+  const response = await fetch(API_ENDPOINTS.UPDATE_PASSWORD, {
+    method: "PUT",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  });
+  return handleApiResponse<BasicMessageResponse>(response);
+}
+
+export async function uploadProfilePhotoApi(
+  token: string,
+  asset: PhotoUploadAsset,
+): Promise<ProfileResponse> {
+  const formData = new FormData();
+  const extension =
+    asset.mimeType === "image/png"
+      ? "png"
+      : asset.mimeType === "image/webp"
+        ? "webp"
+        : "jpg";
+  const fileName = asset.fileName || `profile_${Date.now()}.${extension}`;
+
+  if (Platform.OS === "web") {
+    const fileResponse = await fetch(asset.uri);
+    if (!fileResponse.ok) {
+      throw new Error("Gagal membaca foto yang dipilih.");
+    }
+    formData.append("foto", await fileResponse.blob(), fileName);
+  } else {
+    formData.append("foto", new File(asset.uri), fileName);
+  }
+
+  const response = await expoFetch(API_ENDPOINTS.UPDATE_PHOTO, {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: formData,
+  });
+  return handleApiResponse<ProfileResponse>(response);
+}
+
+export async function updateStoredUser(user: UserData): Promise<void> {
+  await AsyncStorage.setItem(AUTH_USER_KEY, JSON.stringify(user));
 }
