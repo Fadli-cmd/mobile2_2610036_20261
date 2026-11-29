@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "kuliah-tugas1",
-    "slug": "kuliah-tugas1",
+    "name": "Fadli Mobile Fadli",
+    "slug": "fadli-mobile-fadli",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -17,7 +17,8 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.fadliiiiz.fadlimobilefadli"
     },
     "web": {
       "output": "static",
@@ -45,6 +46,16 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "227a3224-f7a4-46bb-965f-404c6957e126"
+      }
     }
   }
 }

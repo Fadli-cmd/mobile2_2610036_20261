@@ -1,7 +1,7 @@
 // Ganti alamat IP ini dengan IPv4 laptop Anda (cek lewat perintah ipconfig di CMD)
 // Pastikan HP dan laptop terhubung ke jaringan Wi-Fi yang sama.
 // Di Expo Web (browser laptop) boleh memakai 127.0.0.1 sementara.
-export const API_BASE_URL = "http://192.168.1.21:8000/api";
+export const API_BASE_URL = "https://laravel-2610036-20261.wasmer.app/api";
 export const API_ORIGIN = API_BASE_URL.replace(/\/api\/?$/, "");
 
 export const API_ENDPOINTS = {
